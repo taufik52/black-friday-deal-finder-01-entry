@@ -30,12 +30,12 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // DealSleuth deal gate, run before any copying: the page is only worth
-// handing in when its 26 deals are all present, complete and really on
+// handing in when its 45 deals are all present, complete and really on
 // sale. Each deal needs its id, title, store, sale price, usual price and
 // store link; the sale price must sit below the usual price and the link
 // must be a real store URL. Any failure throws here, so nothing is copied
 // and no dossier is written for a broken list.
-const EXPECTED_DEALS = 26;
+const EXPECTED_DEALS = 45;
 const REQUIRED_DEAL_FIELDS = ['id', 'title', 'store', 'price', 'was', 'url'];
 
 function dealCheckFailed(message) {

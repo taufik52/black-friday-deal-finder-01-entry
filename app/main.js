@@ -41,8 +41,9 @@ function writeFilters(f) {
 function statsHtml(shown) {
   const totalSaved = shown.reduce((s, d) => s + (d.was - d.price), 0);
   const best = shown.length ? Math.max(...shown.map((d) => Math.round((1 - d.price / d.was) * 100))) : 0;
+  const stores = new Set(shown.map((d) => d.store)).size;
   const money = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  return `<strong>${deals.length} deals</strong> &middot; <strong>${money(totalSaved)}</strong> total savings on this page &middot; best cut <strong>-${best}%</strong> &middot; sale ends Cyber Monday, 30 Nov`;
+  return `<strong>${shown.length} deals</strong> &middot; <strong>${stores} stores</strong> &middot; <strong>${money(totalSaved)}</strong> total savings on this page &middot; best cut <strong>-${best}%</strong> &middot; sale ends Cyber Monday, 30 Nov`;
 }
 
 function refreshResults(f) {

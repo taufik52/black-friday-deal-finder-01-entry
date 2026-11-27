@@ -10,6 +10,8 @@ const percentOff = (d) => Math.round((1 - d.price / d.was) * 100);
 const saved = (d) => d.was - d.price;
 const day = (iso) =>
   new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+const shortDay = (iso) =>
+  new Date(iso).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const verdictOf = (d) => VERDICTS[d.verdict] ?? VERDICTS.solid;
 
 export function verdictBadge(d) {
@@ -21,11 +23,9 @@ function card(d) {
   return `<article class="card">
   <div class="card-top"><span class="store">${escape(d.store)}</span><span class="cat">${escape(d.category)}</span></div>
   <h3><a href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a></h3>
-  <p class="blurb">${escape(d.blurb)}</p>
   <div class="price-row"><span class="price">${money(d.price)}</span><span class="was"><s>${money(d.was)}</s></span><span class="pct">-${percentOff(d)}%</span></div>
   <p class="save">You save ${money(saved(d))}</p>
-  <p>${verdictBadge(d)}</p>
-  <p class="checked">Checked ${day(d.checked)}</p>
+  <p class="verdict-row">${verdictBadge(d)}<span class="checked">Checked ${shortDay(d.checked)}</span></p>
   <p class="store-link"><a href="${escape(d.url)}" rel="noopener" target="_blank">View at ${escape(d.store)} &rarr;</a></p>
 </article>`;
 }
@@ -69,10 +69,11 @@ export function list(deals, f, total) {
   const shown = applyFilters(deals, f);
   const totalSaved = shown.reduce((s, d) => s + saved(d), 0);
   const best = shown.length ? Math.max(...shown.map(percentOff)) : 0;
+  const shownStores = new Set(shown.map((d) => d.store)).size;
   return `<section class="hero">
   <h1>Black Friday, checked.</h1>
-  <p class="lede">Every deal below was found and price-checked by an agent on Black Friday itself, 27 November 2026, live on the store's own page or in a deals source that names the store. No inflated &ldquo;was&rdquo; prices, no placeholders: each card says when its price was read and where, and whether it is really a deal.</p>
-  <p class="stats"><strong>${total} deals</strong> &middot; <strong>${money(totalSaved)}</strong> total savings on this page &middot; best cut <strong>-${best}%</strong> &middot; sale ends Cyber Monday, 30 Nov</p>
+  <p class="lede">Every deal was price-checked by an agent, 27&ndash;28 Nov 2026. Each card says when its price was read and whether it is really a deal.</p>
+  <p class="stats"><strong>${shown.length} deals</strong> &middot; <strong>${shownStores} stores</strong> &middot; <strong>${money(totalSaved)}</strong> total savings on this page &middot; best cut <strong>-${best}%</strong> &middot; sale ends Cyber Monday, 30 Nov</p>
 </section>
 <form class="filters" id="filters">
   <label>Search <input type="search" name="q" value="${escape(f.q || '')}" placeholder="AirPods, TV, Dyson&hellip;"></label>
@@ -105,6 +106,8 @@ ${gridSection(shown, total)}
 
 export function deal(d, deals) {
   const same = deals.filter((x) => x.id !== d.id && (x.category === d.category || x.store === d.store)).slice(0, 4);
+  const also = (d.alsoAt ?? []).map((a) => ({ ...a, cheaper: a.price < d.price, same: a.price === d.price }));
+  const cheapest = also.length ? Math.min(d.price, ...also.map((a) => a.price)) : d.price;
   return `<p class="back"><a href="#/">&larr; All deals</a></p>
 <article class="detail">
   <div class="card-top"><span class="store">${escape(d.store)}</span><span class="cat">${escape(d.category)}</span></div>
@@ -123,6 +126,9 @@ export function deal(d, deals) {
     <dt>Price checked</dt><dd>${day(d.checked)}</dd>
     <dt>Read in</dt><dd>${escape(d.source)}</dd>
   </dl>
+  ${also.length ? `<h2>Same product elsewhere</h2>
+  <ul class="also">${also.map((a) => `<li><span>${escape(a.store)}</span><strong>${money(a.price)}</strong>${a.price === cheapest ? ' <em>lowest</em>' : ''}</li>`).join('')}</ul>
+  <p class="note">${d.price === cheapest ? `This page's price of ${money(d.price)} is the lowest we found for this product.` : `One of the other stores above beats this price — check there first.`}</p>` : ''}
   <p class="store-link big"><a href="${escape(d.url)}" rel="noopener" target="_blank">View it at ${escape(d.store)} &rarr;</a></p>
   <p class="note">Prices move all day on Black Friday. Confirm the price at checkout before you buy.</p>
 </article>
