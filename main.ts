@@ -1,3 +1,7 @@
+// DealSleuth hands in its Black Friday deals through this file: before it
+// copies anything, it checks the deal list itself, so a short list, a deal
+// missing a field, or a sale price that is not a discount stops the run
+// here with a plain error instead of shipping a broken page to the judge.
 // A working black-friday-deal-finder-01 entry (Node 22, standard library only): the site is this directory's app/
 // folder, plain static files a browser opens at app/index.html (ES modules, CSS, no build step), its deals held in its
 // own files: nothing it runs, styles or shows loads over the network, and each deal links out to its store. The program
@@ -20,9 +24,59 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
+import { deals } from './app/data.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// DealSleuth deal gate, run before any copying: the page is only worth
+// handing in when its 26 deals are all present, complete and really on
+// sale. Each deal needs its id, title, store, sale price, usual price and
+// store link; the sale price must sit below the usual price and the link
+// must be a real store URL. Any failure throws here, so nothing is copied
+// and no dossier is written for a broken list.
+const EXPECTED_DEALS = 26;
+const REQUIRED_DEAL_FIELDS = ['id', 'title', 'store', 'price', 'was', 'url'];
+
+function dealCheckFailed(message) {
+  throw new Error(`DealSleuth deal check failed: ${message}`);
+}
+
+function checkDeals(list) {
+  if (!Array.isArray(list)) dealCheckFailed('the deal list is not an array');
+  if (list.length !== EXPECTED_DEALS) {
+    dealCheckFailed(`expected ${EXPECTED_DEALS} deals, found ${list.length}`);
+  }
+  const problems = [];
+  list.forEach((deal, index) => {
+    const label = `deal ${index + 1}`;
+    if (typeof deal !== 'object' || deal === null) {
+      problems.push(`${label} is not an object`);
+      return;
+    }
+    for (const field of REQUIRED_DEAL_FIELDS) {
+      const value = deal[field];
+      if (value === undefined || value === null || value === '') {
+        problems.push(`${label} is missing ${field}`);
+      }
+    }
+    if (typeof deal.price !== 'number' || !Number.isFinite(deal.price)) {
+      problems.push(`${label} has no numeric sale price`);
+    }
+    if (typeof deal.was !== 'number' || !Number.isFinite(deal.was)) {
+      problems.push(`${label} has no numeric usual price`);
+    }
+    if (typeof deal.price === 'number' && typeof deal.was === 'number' && deal.price >= deal.was) {
+      problems.push(`${label} is not a discount: sale $${deal.price} is not below usual $${deal.was}`);
+    }
+    if (typeof deal.url === 'string' && !deal.url.startsWith('http://') && !deal.url.startsWith('https://')) {
+      problems.push(`${label} has a bad link: ${deal.url}`);
+    }
+  });
+  if (problems.length > 0) dealCheckFailed(problems.join('; '));
+}
+
+checkDeals(deals);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
