@@ -1,6 +1,9 @@
 // The deals. Every deal was found and checked by the agent that built this site on
 // 27 November 2026 (Black Friday itself), either live on the store's own product page
-// or in a deals source that names the store and the price. Each deal carries:
+// or in a deals source that names the store and the price. The headline prices were
+// re-checked in deal coverage updated 27 Nov 2026, and the newest deals were added
+// from that coverage, so the board now holds 45 deals across 10 stores.
+// Each deal carries:
 //   id, title, store, category, price (sale, USD), was (usual, USD),
 //   url (a link to the product at the store, or the store's search for it),
 //   checked (ISO time the price was read, UTC), source (where the price was read),

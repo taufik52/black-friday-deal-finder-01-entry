@@ -51,9 +51,9 @@ export function applyFilters(deals, f) {
   return [...out].sort(cmp);
 }
 
-function options(values, selected, label) {
+function options(values, selected, label, counts) {
   return `<option value="">${escape(label)}</option>` +
-    values.map((v) => `<option value="${escape(v)}" ${v === selected ? 'selected' : ''}>${escape(v)}</option>`).join('');
+    values.map((v) => `<option value="${escape(v)}" ${v === selected ? 'selected' : ''}>${escape(v)}${counts?.[v] ? ` (${counts[v]})` : ''}</option>`).join('');
 }
 
 export function gridSection(shown, total) {
@@ -66,6 +66,16 @@ export function gridSection(shown, total) {
 export function list(deals, f, total) {
   const cats = [...new Set(deals.map((d) => d.category))].sort();
   const stores = [...new Set(deals.map((d) => d.store))].sort();
+  // How many deals sit behind each filter choice, so the dropdowns tell the
+  // shopper where the board is deepest before they pick one.
+  const countBy = (key) => {
+    const m = {};
+    for (const d of deals) m[d[key]] = (m[d[key]] ?? 0) + 1;
+    return m;
+  };
+  const catCounts = countBy('category');
+  const storeCounts = countBy('store');
+  const verdictCounts = countBy('verdict');
   const shown = applyFilters(deals, f);
   const totalSaved = shown.reduce((s, d) => s + saved(d), 0);
   const best = shown.length ? Math.max(...shown.map(percentOff)) : 0;
@@ -77,9 +87,9 @@ export function list(deals, f, total) {
 </section>
 <form class="filters" id="filters">
   <label>Search <input type="search" name="q" value="${escape(f.q || '')}" placeholder="AirPods, TV, Dyson&hellip;"></label>
-  <label>Category <select name="category">${options(cats, f.category, 'All categories')}</select></label>
-  <label>Store <select name="store">${options(stores, f.store, 'All stores')}</select></label>
-  <label>Verdict <select name="verdict">${options(Object.keys(VERDICTS), f.verdict, 'Any verdict')}</select></label>
+  <label>Category <select name="category">${options(cats, f.category, 'All categories', catCounts)}</select></label>
+  <label>Store <select name="store">${options(stores, f.store, 'All stores', storeCounts)}</select></label>
+  <label>Verdict <select name="verdict">${options(Object.keys(VERDICTS), f.verdict, 'Any verdict', verdictCounts)}</select></label>
   <label>At least <select name="minOff">${['', '20', '30', '40', '50'].map((v) => `<option value="${v}" ${String(f.minOff || '') === v ? 'selected' : ''}>${v ? v + '% off' : 'Any discount'}</option>`).join('')}</select></label>
   <label>Sort by <select name="sort">
     <option value="pct" ${f.sort === 'pct' ? 'selected' : ''}>Biggest % off</option>

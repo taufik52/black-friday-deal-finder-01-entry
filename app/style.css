@@ -1,5 +1,6 @@
 /* DealSleuth — a midnight-sale board. One stylesheet, no fonts or images loaded
-   from anywhere: everything on the page is text and CSS. */
+   from anywhere: everything on the page is text and CSS. Cards stay compact on
+   purpose, so six complete deals fit above the fold on a desktop board. */
 
 :root {
   --bg: #0d0f14;
