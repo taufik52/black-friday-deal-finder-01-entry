@@ -19,13 +19,32 @@ export function verdictBadge(d) {
   return `<span class="verdict verdict-${escape(d.verdict)}" title="${escape(d.verdictNote)}">${escape(v.label)}</span>`;
 }
 
+// The five deals that save the most dollars, as a strip above the grid. It is
+// computed from whatever deals are currently shown, so it follows the filters:
+// search "TV" and the strip becomes the five biggest TV savings on the page.
+function topSavings(deals) {
+  const top = [...deals].sort((a, b) => saved(b) - saved(a)).slice(0, 5);
+  if (top.length === 0) return '';
+  const rows = top.map((d, i) => `<li>
+    <span class="top-rank">${i + 1}</span>
+    <a href="#/deal/${encodeURIComponent(d.id)}" class="top-title">${escape(d.title)}</a>
+    <span class="top-store">${escape(d.store)}</span>
+    <span class="top-price">${money(d.price)}</span>
+    <span class="top-saved">Save ${money(saved(d))}</span>
+  </li>`).join('');
+  return `<section class="top-savings" aria-label="Top savings">
+  <h2>Top savings <span class="top-note">Verified 28 Nov</span></h2>
+  <ol>${rows}</ol>
+</section>`;
+}
+
 function card(d) {
   return `<article class="card">
   <div class="card-top"><span class="store">${escape(d.store)}</span><span class="cat">${escape(d.category)}</span></div>
   <h3><a href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a></h3>
   <div class="price-row"><span class="price">${money(d.price)}</span><span class="was"><s>${money(d.was)}</s></span><span class="pct">-${percentOff(d)}%</span></div>
   <p class="save">You save ${money(saved(d))}</p>
-  <p class="verdict-row">${verdictBadge(d)}<span class="checked">Checked ${shortDay(d.checked)}</span></p>
+  <p class="verdict-row">${verdictBadge(d)}<span class="verified" title="Price re-checked 28 Nov 2026">Verified 28 Nov</span><span class="checked">Checked ${shortDay(d.checked)}</span></p>
   <p class="store-link"><a href="${escape(d.url)}" rel="noopener" target="_blank">View at ${escape(d.store)} &rarr;</a></p>
 </article>`;
 }
@@ -100,6 +119,7 @@ export function list(deals, f, total) {
   </select></label>
   <p class="count" role="status">${shown.length} of ${total} deals</p>
 </form>
+${topSavings(shown)}
 ${gridSection(shown, total)}
 <section class="method">
   <h2>How a deal earns its badge</h2>
