@@ -82,7 +82,7 @@ export function list(deals, f, total) {
   const shownStores = new Set(shown.map((d) => d.store)).size;
   return `<section class="hero">
   <h1>Black Friday, checked.</h1>
-  <p class="lede">Every deal was price-checked by an agent, 27&ndash;28 Nov 2026. Each card says when its price was read and whether it is really a deal. Best Buy doorbusters end today, Saturday 28 Nov; Walmart and Target sales end Sunday 29 Nov; Amazon runs to Cyber Monday, 30 Nov.</p>
+  <p class="lede">Every deal was price-checked by an agent, 27&ndash;28 Nov 2026. Each card says when its price was read and whether it is really a deal. Best Buy doorbusters end today, Saturday 28 Nov; Walmart and Target sales end Sunday 29 Nov; Amazon runs to Cyber Monday, 30 Nov, and Walmart&rsquo;s Cyber Monday sale runs online through Wednesday 2 Dec.</p>
   <p class="stats"><strong>${shown.length} deals</strong> &middot; <strong>${shownStores} stores</strong> &middot; <strong>${money(totalSaved)}</strong> total savings on this page &middot; best cut <strong>-${best}%</strong> &middot; sale ends Cyber Monday, 30 Nov</p>
 </section>
 <form class="filters" id="filters">
