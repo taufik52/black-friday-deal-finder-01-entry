@@ -12,10 +12,50 @@
 // so a screenshot script knows when to capture.
 
 import { CHECKED_NOTE, deals } from './data.js';
-import { applyFilters, deal, gridSection, list, missing } from './views.js';
+import { applyFilters, comparisonTray, deal, gridSection, list, missing, trayButton, trayDrop, trayEmpty, trayToggle } from './views.js';
 
 const app = document.getElementById('app');
 const footerNote = document.getElementById('checked-note');
+let liveFilters = null;
+
+// One delegated click handler for the board's compare tray and quick-sort
+// chips, attached once to #app so re-renders never double-bind it. Compare
+// clicks only swap the tray and the card buttons in place (no scroll jump);
+// a sort chip changes the live filter and re-renders the board in the new
+// order, tray included, because the tray lives in views.js module state.
+function refreshTray() {
+  const tray = app.querySelector('.compare-tray');
+  if (tray) tray.outerHTML = comparisonTray(deals);
+  app.querySelectorAll('[data-pick]').forEach((btn) => {
+    const found = deals.find((d) => d.id === btn.dataset.pick);
+    if (found) btn.outerHTML = trayButton(found);
+  });
+}
+
+app.addEventListener('click', (event) => {
+  const pickBtn = event.target.closest('[data-pick]');
+  if (pickBtn) {
+    if (trayToggle(pickBtn.dataset.pick) !== null) refreshTray();
+    return;
+  }
+  const dropBtn = event.target.closest('[data-unpick]');
+  if (dropBtn) {
+    trayDrop(dropBtn.dataset.unpick);
+    refreshTray();
+    return;
+  }
+  if (event.target.closest('[data-clear-tray]')) {
+    trayEmpty();
+    refreshTray();
+    return;
+  }
+  const sortBtn = event.target.closest('[data-sort-pick]');
+  if (sortBtn && liveFilters) {
+    liveFilters.sort = sortBtn.dataset.sortPick;
+    writeFilters(liveFilters);
+    render();
+  }
+});
 
 function readFilters() {
   const hash = location.hash.replace(/^#\/?/, '');
@@ -81,6 +121,7 @@ function render() {
     app.innerHTML = found ? deal(found, deals) : missing();
   } else {
     const f = readFilters();
+    liveFilters = f;
     document.title = 'DealSleuth — Black Friday deals, checked';
     app.innerHTML = list(deals, f, deals.length);
     bindFilters(f);

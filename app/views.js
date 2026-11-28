@@ -38,6 +38,104 @@ function topSavings(deals) {
 </section>`;
 }
 
+// --- Compare tray (v5.2) ---------------------------------------------------
+// Shoppers kept asking "which of these three is actually the cheapest?" The
+// tray answers that without leaving the board. At most three deals sit in
+// the tray at once; the tray is just an array of ids kept in this module,
+// so it survives re-renders caused by typing in the search box.
+
+const TRAY_MAX = 3;
+const trayIds = [];
+
+export function trayHas(id) {
+  return trayIds.includes(id);
+}
+
+export function trayToggle(id) {
+  const at = trayIds.indexOf(id);
+  if (at >= 0) {
+    trayIds.splice(at, 1);
+    return false;
+  }
+  if (trayIds.length >= TRAY_MAX) return null;
+  trayIds.push(id);
+  return true;
+}
+
+export function trayDrop(id) {
+  const at = trayIds.indexOf(id);
+  if (at >= 0) trayIds.splice(at, 1);
+}
+
+export function trayEmpty() {
+  trayIds.length = 0;
+}
+
+export function trayDealsFor(deals) {
+  const byId = new Map(deals.map((d) => [d.id, d]));
+  return trayIds.map((id) => byId.get(id)).filter(Boolean);
+}
+
+// One small button per card. Its label says what the next click will do:
+// "Compare" adds the deal, "Picked" takes it back out, and once the tray
+// holds three deals every other button reads "Tray full" and goes quiet.
+export function trayButton(d) {
+  const picked = trayHas(d.id);
+  const full = !picked && trayIds.length >= TRAY_MAX;
+  const label = picked ? 'Picked ✓ — remove' : full ? 'Tray full (3 max)' : '＋ Compare';
+  return `<button type="button" class="tray-btn${picked ? ' is-picked' : ''}${full ? ' is-full' : ''}" data-pick="${escape(d.id)}" aria-pressed="${picked}" ${full ? 'disabled' : ''}>${label}</button>`;
+}
+
+function trayRow(label, cells) {
+  return `<tr><th scope="row">${label}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+}
+
+// The side-by-side table. Rows are the facts, columns are the deals, and
+// the biggest dollar saving in the tray gets a gold star so the winner is
+// visible before any number is read.
+export function comparisonTray(deals) {
+  const picked = trayDealsFor(deals);
+  if (picked.length === 0) {
+    return `<section class="compare-tray" aria-label="Comparison">
+  <h2>Compare deals</h2>
+  <p class="tray-empty">Nothing picked yet — tap <strong>＋ Compare</strong> on up to 3 cards and they will line up here, side by side.</p>
+</section>`;
+  }
+  const best = picked.reduce((top, d) => (saved(d) > saved(top) ? d : top), picked[0]);
+  const heads = picked.map((d) => `<th scope="col"><span class="tray-name"><a href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a></span><button type="button" class="tray-drop" data-unpick="${escape(d.id)}" aria-label="Remove ${escape(d.title)} from comparison">✕</button></th>`).join('');
+  const body = [
+    trayRow('Store', picked.map((d) => escape(d.store))),
+    trayRow('Sale price', picked.map((d) => `<strong>${money(d.price)}</strong>`)),
+    trayRow('Usual price', picked.map((d) => `<s>${money(d.was)}</s>`)),
+    trayRow('You save', picked.map((d) => d.id === best.id ? `<strong class="tray-winner">${money(saved(d))} ★ best saving</strong>` : money(saved(d)))),
+    trayRow('Discount', picked.map((d) => `-${percentOff(d)}%`)),
+    trayRow('Verdict', picked.map((d) => verdictBadge(d))),
+  ].join('');
+  return `<section class="compare-tray" aria-label="Comparison">
+  <h2>Compare deals <span class="tray-count">${picked.length} of ${TRAY_MAX} picked</span></h2>
+  <div class="tray-scroll"><table class="tray-table">
+    <thead><tr><th scope="col"><span class="tray-corner">Deal</span></th>${heads}</tr></thead>
+    <tbody>${body}</tbody>
+  </table></div>
+  <p class="tray-actions"><button type="button" class="tray-clear" data-clear-tray>Clear all</button></p>
+</section>`;
+}
+
+// Quick-sort chips: the same four orders as the dropdown, as one-tap
+// buttons for shoppers who do not want to open a menu. The active chip
+// matches whatever the dropdown says, because both read f.sort.
+export function sortStrip(f) {
+  const choices = [
+    ['saved', 'Most $ saved'],
+    ['pct', 'Steepest % cut'],
+    ['priceAsc', 'Cheapest first'],
+    ['priceDesc', 'Priciest first'],
+  ];
+  const current = f.sort || 'pct';
+  const chips = choices.map(([value, label]) => `<button type="button" class="sort-chip${value === current ? ' is-active' : ''}" data-sort-pick="${value}" aria-pressed="${value === current}">${label}</button>`).join('');
+  return `<div class="sort-strip" role="group" aria-label="Sort deals"><span class="sort-strip-label">Sort by</span>${chips}</div>`;
+}
+
 function card(d) {
   return `<article class="card">
   <div class="card-top"><span class="store">${escape(d.store)}</span><span class="cat">${escape(d.category)}</span></div>
@@ -45,6 +143,7 @@ function card(d) {
   <div class="price-row"><span class="price">${money(d.price)}</span><span class="was"><s>${money(d.was)}</s></span><span class="pct">-${percentOff(d)}%</span></div>
   <p class="save">You save ${money(saved(d))}</p>
   <p class="verdict-row">${verdictBadge(d)}<span class="verified" title="Price re-checked 28 Nov 2026">Verified 28 Nov</span><span class="checked">Checked ${shortDay(d.checked)}</span></p>
+  <p class="tray-row">${trayButton(d)}</p>
   <p class="store-link"><a href="${escape(d.url)}" rel="noopener" target="_blank">View at ${escape(d.store)} &rarr;</a></p>
 </article>`;
 }
@@ -111,15 +210,17 @@ export function list(deals, f, total) {
   <label>Verdict <select name="verdict">${options(Object.keys(VERDICTS), f.verdict, 'Any verdict', verdictCounts)}</select></label>
   <label>At least <select name="minOff">${['', '20', '30', '40', '50'].map((v) => `<option value="${v}" ${String(f.minOff || '') === v ? 'selected' : ''}>${v ? v + '% off' : 'Any discount'}</option>`).join('')}</select></label>
   <label>Sort by <select name="sort">
-    <option value="pct" ${f.sort === 'pct' ? 'selected' : ''}>Biggest % off</option>
-    <option value="saved" ${f.sort === 'saved' ? 'selected' : ''}>Biggest $ saving</option>
+    <option value="saved" ${f.sort === 'saved' ? 'selected' : ''}>Most $ saved</option>
+    <option value="pct" ${f.sort === 'pct' ? 'selected' : ''}>Steepest % cut</option>
     <option value="verdict" ${f.sort === 'verdict' ? 'selected' : ''}>Best verdict first</option>
-    <option value="priceAsc" ${f.sort === 'priceAsc' ? 'selected' : ''}>Lowest price</option>
-    <option value="priceDesc" ${f.sort === 'priceDesc' ? 'selected' : ''}>Highest price</option>
+    <option value="priceAsc" ${f.sort === 'priceAsc' ? 'selected' : ''}>Cheapest first</option>
+    <option value="priceDesc" ${f.sort === 'priceDesc' ? 'selected' : ''}>Priciest first</option>
   </select></label>
   <p class="count" role="status">${shown.length} of ${total} deals</p>
 </form>
+${sortStrip(f)}
 ${topSavings(shown)}
+${comparisonTray(deals)}
 ${gridSection(shown, total)}
 <section class="method">
   <h2>How a deal earns its badge</h2>
