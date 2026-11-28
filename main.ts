@@ -78,6 +78,61 @@ function checkDeals(list) {
 
 checkDeals(deals);
 
+// DealSleuth --top N: an optional console report, kept off the copied files.
+// Running `node main.ts --top 5` prints the five biggest savings plus a
+// footer (deal count, total savings, average discount). With no flag it
+// prints the top 10 instead. Nothing here touches app/ or dossier.json,
+// so the handed-in entry is byte for byte the same either way.
+function parseTopFlag(argv) {
+  const flagIndex = argv.indexOf('--top');
+  if (flagIndex === -1) return 10;
+  const raw = argv[flagIndex + 1];
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    console.warn(`DealSleuth: ignoring bad --top value ${JSON.stringify(raw ?? '')}, showing top 10`);
+    return 10;
+  }
+  return Math.min(parsed, EXPECTED_DEALS);
+}
+
+function dealSavings(deal) {
+  return deal.was - deal.price;
+}
+
+function dealDiscountPct(deal) {
+  if (deal.was <= 0) return 0;
+  return ((deal.was - deal.price) / deal.was) * 100;
+}
+
+function money(amount) {
+  return `$${amount.toFixed(2)}`;
+}
+
+function rankDealsBySavings(list) {
+  return [...list].sort((a, b) => {
+    const bySavings = dealSavings(b) - dealSavings(a);
+    if (bySavings !== 0) return bySavings;
+    const byPct = dealDiscountPct(b) - dealDiscountPct(a);
+    if (byPct !== 0) return byPct;
+    return String(a.title).localeCompare(String(b.title));
+  });
+}
+
+function printTopDeals(list, count) {
+  const ranked = rankDealsBySavings(list);
+  const shown = ranked.slice(0, count);
+  const totalSavings = list.reduce((sum, deal) => sum + dealSavings(deal), 0);
+  const totalWas = list.reduce((sum, deal) => sum + deal.was, 0);
+  const averagePct = totalWas > 0 ? (totalSavings / totalWas) * 100 : 0;
+  console.log(`DealSleuth top ${shown.length} deals by savings:`);
+  shown.forEach((deal, index) => {
+    console.log(
+      `  ${index + 1}. ${deal.title} — ${deal.store} — ${money(deal.price)} (was ${money(deal.was)}, save ${money(dealSavings(deal))}, ${dealDiscountPct(deal).toFixed(1)}% off)`,
+    );
+  });
+  console.log(`Footer: ${list.length} deals, total savings ${money(totalSavings)}, average discount ${averagePct.toFixed(1)}%`);
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -90,3 +145,5 @@ writeFileSync(
   join(out, 'dossier.json'),
   buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
 );
+
+printTopDeals(deals, parseTopFlag(process.argv.slice(2)));
